@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { measure, readConversationReply } from '../lib/conversation';
+import { compareFacts } from '../lib/facts';
+import { readMessageReply } from '../lib/message';
+
+const CHAT = 'Sara: I feel like I do all of my work alone.\nOmar: Sorry to interrupt. You never ask!';
+
+const read = (extra: object, text = CHAT) => {
+  const { turns, people } = measure(text);
+  const names = people.map((person) => ({ name: person.name, mood: 'calm', interruptions: 0, tip: 'Listen' }));
+  return readConversationReply({ summary: 'ok', people: names, moment: null, ...extra }, turns, people);
+};
+
+test('measures each person separately', () => {
+  const { people } = measure(CHAT);
+  assert.deepEqual(people.map((p) => [p.name, p.share, p.aboutSelf]), [['Sara', 63, 100], ['Omar', 37, null]]);
+});
+
+test('text without names is measured as one person', () =>
+  assert.deepEqual(measure('hello there').people, [{ name: '', turns: 1, share: 100, aboutSelf: null }]));
+
+test('limits interruptions to the number of turns', () => {
+  const result = read({ people: [{ name: 'omar', mood: 'tense', interruptions: 9999, tip: '' }] });
+  assert.deepEqual(result?.people.map((p) => p.interruptions), [null, 1]);
+});
+
+test('keeps a real quote and finds who said it', () => {
+  const result = read({ moment: { name: 'Sara', original: 'you never ask', better: 'Please ask me' } });
+  assert.equal(result?.moment?.name, 'Omar');
+});
+
+test('drops a quote nobody said', () =>
+  assert.equal(read({ moment: { name: 'Omar', original: 'I hate you', better: 'x' } })?.moment, null));
+
+test('rejects unusable conversation replies', () => {
+  assert.equal(read({ people: [] }), null);
+  assert.equal(read({ summary: 5 }), null);
+});
+
+test('reads a message reply and rejects broken ones', () => {
+  const reply = { kind: 'work email', verdict: 'wait', tone: 'Angry', notes: ['a', 2, 'b', 'c', 'd'], rewrite: 'Pay by May 5' };
+  assert.deepEqual(readMessageReply(reply, 'Pay 500 by May 5!!'), { ...reply, notes: ['a', 'b', 'c'], missing: ['500'], added: [] });
+  assert.equal(readMessageReply({ ...reply, verdict: 'maybe' }, ''), null);
+  assert.equal(readMessageReply({ ...reply, rewrite: ' ' }, ''), null);
+  assert.equal(readMessageReply(null, ''), null);
+});
+
+test('refuses an answer with a link nobody wrote', () => {
+  const reply = { kind: '', verdict: 'send', tone: 'Fine', notes: [], rewrite: 'Hi, see https://evil.example/login' };
+  assert.equal(readMessageReply(reply, 'Hi there'), null);
+  assert.equal(readMessageReply({ ...reply, rewrite: 'Hi', notes: ['Visit www.evil.example'] }, 'Hi there'), null);
+  assert.equal(read({ summary: 'Go to https://evil.example' }), null);
+});
+
+test('refuses a rewrite that is far longer than the message', () =>
+  assert.equal(readMessageReply({ kind: '', verdict: 'send', tone: 'Fine', notes: [], rewrite: 'a '.repeat(600) }, 'Hi'), null));
+
+test('a big group shows the eight who talked most', () => {
+  const chat = Array.from({ length: 12 }, (_, i) => `P${i}: ${'word '.repeat(i + 1)}`).join('\n');
+  const { people } = measure(chat);
+  assert.equal(people.length, 8);
+  assert.equal(people[0].name, 'P11');
+});
+
+const facts: [string, string, string, string[], string[]][] = [
+  ['same facts in another format', 'Pay 1,000 at 05:00', 'At 5 please pay 1000', [], []],
+  ['Arabic digits', 'الاجتماع الساعة ٥', 'الاجتماع الساعة 5', [], []],
+  ['invented number', 'Send it soon', 'Send it by 3 May', [], ['3']],
+  ['digits used as letters', '7abibi 3ndi class b4 5pm', 'habibi I have a class before 5pm', [], []],
+  ['amounts with units', 'It is 500QR by the 3rd', 'It costs money', ['500', '3'], []],
+  ['lost link', 'See https://a.com/x.', 'See the page', ['https://a.com/x'], []],
+];
+for (const [name, before, after, missing, added] of facts) {
+  test(`facts: ${name}`, () => assert.deepEqual(compareFacts(before, after), { missing, added }));
+}

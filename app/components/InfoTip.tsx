@@ -17,7 +17,7 @@ export default function InfoTip({ label, children }: InfoTipProps) {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
-        aria-label={`What does "${label}" mean?`}
+        aria-label={label}
         onPointerEnter={(e) => {
           if (e.pointerType === 'mouse') setOpen(true);
         }}
@@ -37,7 +37,7 @@ export default function InfoTip({ label, children }: InfoTipProps) {
             setOpen(true);
           }
         }}
-        className="-my-3 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="-my-3 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:text-ink"
       >
         <Info className="size-4" />
       </Popover.Trigger>
@@ -47,7 +47,7 @@ export default function InfoTip({ label, children }: InfoTipProps) {
           sideOffset={2}
           collisionPadding={16}
           onOpenAutoFocus={(e) => e.preventDefault()}
-          className="z-50 w-64 max-w-[calc(100vw-2rem)] rounded-lg border bg-popover p-3 text-sm text-popover-foreground shadow-lg"
+          className="z-50 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-ink px-4 py-3 text-sm leading-relaxed font-normal text-page shadow-lg"
         >
           {children}
         </Popover.Content>

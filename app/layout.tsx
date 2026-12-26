@@ -1,23 +1,33 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
-import { ThemeProvider } from "next-themes";
+import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
+import { Readex_Pro } from 'next/font/google';
+import { ThemeProvider } from 'next-themes';
+import { getLang } from '@/lib/get-lang';
+import { TEXT } from '@/lib/text';
+import './globals.css';
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const readex = Readex_Pro({ variable: '--font-readex', subsets: ['latin', 'arabic'] });
 
-export const metadata: Metadata = {
-  title: "WhatUSay - Conversation Health Analyzer",
-  description: "Paste or record a conversation and get feedback on how it went",
+export async function generateMetadata(): Promise<Metadata> {
+  const { title, description } = TEXT[await getLang()];
+  return { title, description, openGraph: { title, description, type: 'website' } };
+}
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f1f4ef' },
+    { media: '(prefers-color-scheme: dark)', color: '#101915' },
+  ],
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getLang();
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
+
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} className={readex.variable} suppressHydrationWarning>
+      <body className="font-sans antialiased">
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange nonce={nonce}>
           {children}
         </ThemeProvider>
       </body>
