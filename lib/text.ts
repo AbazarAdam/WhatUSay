@@ -10,6 +10,7 @@ const en = {
   toLight: 'Switch to light mode',
   about: (label: string) => `What does "${label}" mean?`,
   tabs: { message: 'Check a message', conversation: 'Review a chat' },
+  notSaved: 'Text is not saved',
   privacy: 'Your text is sent to an AI service to be checked. This app does not save it. Recording uses your browser’s speech service.',
 
   tryExample: 'Try an example',
@@ -103,6 +104,7 @@ const ar: Text = {
   toLight: 'الوضع الفاتح',
   about: (label) => `ما معنى "${label}"؟`,
   tabs: { message: 'راجع رسالة', conversation: 'حلّل محادثة' },
+  notSaved: 'لا نحفظ النص',
   privacy: 'يُرسل النص إلى خدمة ذكاء اصطناعي لمراجعته، ولا يحفظه هذا التطبيق. يستخدم التسجيل خدمة تحويل الصوت في متصفحك.',
 
   tryExample: 'جرّب مثالاً',

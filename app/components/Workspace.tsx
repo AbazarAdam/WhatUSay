@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Direction, Tabs } from 'radix-ui';
 import ConversationReview from '@/app/components/ConversationReview';
+import InfoTip from '@/app/components/InfoTip';
 import LanguageButton from '@/app/components/LanguageButton';
 import Logo from '@/app/components/Logo';
 import MessageCheck from '@/app/components/MessageCheck';
@@ -55,8 +56,14 @@ export default function Workspace({ lang }: { lang: Lang }) {
             </Tabs.Content>
           </main>
 
-          <footer className="border-t border-line py-6 text-sm text-muted">
-            <p className="max-w-2xl">{text.privacy}</p>
+          <footer className="flex items-center justify-between gap-2 border-t border-line py-3 text-xs whitespace-nowrap text-muted sm:text-sm">
+            <a href="https://github.com/AbazarAdam" target="_blank" rel="noopener noreferrer" dir="ltr" className="py-3 hover:text-ink hover:underline">
+              © 2026 Abazar Adam
+            </a>
+            <span className="-me-3 flex items-center">
+              {text.notSaved}
+              <InfoTip label={text.about(text.notSaved)}>{text.privacy}</InfoTip>
+            </span>
           </footer>
         </div>
       </Tabs.Root>

@@ -1,4 +1,4 @@
-import { toLatinDigits } from './words';
+import { normalizeArabic, toLatinDigits } from './words';
 
 const LINK = /(?:https?:\/\/|www\.)[^\s<>"]+|[\w.+-]+@[\w-]+\.[\w.-]+/gi;
 const NUMBER = /\d+(?:[.,:/-]\d+)*/g;
@@ -9,6 +9,25 @@ function isLetterDigit(text: string, start: number, value: string) {
   if (/\p{L}/u.test(text[start - 1] ?? '')) return value.length < 2;
   const suffix = text.slice(start + value.length).match(/^\p{L}+/u)?.[0];
   return value.length < 2 && suffix !== undefined && !UNIT.test(suffix);
+}
+
+// "3 days" and "three days" are the same fact
+const NUMBER_WORDS = [
+  ['one', 'واحد', 'واحدة'],
+  ['two', 'اثنان', 'اثنين', 'يومين', 'يومان', 'مرتين', 'مرتان', 'ساعتين'],
+  ['three', 'ثلاثة', 'ثلاث'],
+  ['four', 'اربعة', 'اربع'],
+  ['five', 'خمسة', 'خمس'],
+  ['six', 'ستة', 'ست'],
+  ['seven', 'سبعة', 'سبع'],
+  ['eight', 'ثمانية', 'ثماني', 'ثمان'],
+  ['nine', 'تسعة', 'تسع'],
+  ['ten', 'عشرة', 'عشر'],
+];
+
+function spelledNumbers(text: string) {
+  const words = new Set(normalizeArabic(text.toLowerCase()).match(/\p{L}+/gu));
+  return NUMBER_WORDS.flatMap((forms, i) => (forms.some((form) => words.has(form)) ? [String(i + 1)] : []));
 }
 
 const cleanLink = (link: string) => link.replace(/[.,;:!?)]+$/, '');
@@ -28,7 +47,7 @@ function readFacts(text: string) {
   const numbers = [...plain.matchAll(NUMBER)]
     .filter((match) => !isLetterDigit(plain, match.index, match[0]))
     .map((match) => match[0]);
-  return { links, numbers, parts: new Set(numbers.flatMap(numberParts)) };
+  return { links, numbers, parts: new Set([...numbers.flatMap(numberParts), ...spelledNumbers(plain)]) };
 }
 
 type Facts = ReturnType<typeof readFacts>;

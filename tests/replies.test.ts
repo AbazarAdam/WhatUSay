@@ -50,6 +50,9 @@ test('a message with points to fix is never "good to send"', () => {
   const reply = { kind: '', verdict: 'send', tone: 'Hurt', notes: ['x'], rewrite: 'Hi' };
   assert.equal(readMessageReply(reply, 'Hi')?.verdict, 'reread');
   assert.equal(readMessageReply({ ...reply, notes: [] }, 'Hi')?.verdict, 'send');
+  assert.equal(readMessageReply({ ...reply, notes: [], feeling: 'annoyed' }, 'Hi')?.verdict, 'reread');
+  assert.equal(readMessageReply({ ...reply, notes: [], feeling: 'threatening' }, 'Hi')?.verdict, 'wait');
+  assert.equal(readMessageReply({ ...reply, notes: [], feeling: 'playful' }, 'Hi')?.verdict, 'send');
 });
 
 const NO_NAMES = 'are you coming?\nno i am sick\nok sorry';
@@ -92,6 +95,7 @@ test('a big group shows the eight who talked most', () => {
 const facts: [string, string, string, string[], string[]][] = [
   ['same facts in another format', 'Pay 1,000 at 05:00', 'At 5 please pay 1000', [], []],
   ['Arabic digits', 'الاجتماع الساعة ٥', 'الاجتماع الساعة 5', [], []],
+  ['numbers written as words', 'خلال 3 أيام in 2 days', 'خلال ثلاثة أيام in two days', [], []],
   ['invented number', 'Send it soon', 'Send it by 3 May', [], ['3']],
   ['digits used as letters', '7abibi 3ndi class b4 5pm', 'habibi I have a class before 5pm', [], []],
   ['amounts with units', 'It is 500QR by the 3rd', 'It costs money', ['500', '3'], []],
