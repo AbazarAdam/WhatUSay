@@ -1,5 +1,12 @@
 import { askModel } from '@/lib/ai';
-import { CONVERSATION_LIMIT, conversationPrompt, measure, readConversationReply, toTranscript } from '@/lib/conversation';
+import {
+  CONVERSATION_LIMIT,
+  conversationPrompt,
+  conversationSchema,
+  readChat,
+  readConversationReply,
+  toTranscript,
+} from '@/lib/conversation';
 import { readRequest } from '@/lib/guard';
 import { toLang } from '@/lib/lang';
 
@@ -8,7 +15,12 @@ export async function POST(request: Request) {
   if ('refused' in checked) return checked.refused;
 
   const { body } = checked;
-  const { turns, people } = measure(body.text.slice(0, CONVERSATION_LIMIT));
-  const prompt = conversationPrompt(toLang(body.lang) ?? 'en');
-  return askModel(prompt, toTranscript(turns, people), (reply) => readConversationReply(reply, turns, people));
+  const lang = toLang(body.lang) ?? 'en';
+  const chat = readChat(body.text.slice(0, CONVERSATION_LIMIT));
+  return askModel({
+    prompt: conversationPrompt(lang, chat),
+    text: toTranscript(chat),
+    schema: conversationSchema(chat),
+    read: (reply) => readConversationReply(reply, chat, lang),
+  });
 }

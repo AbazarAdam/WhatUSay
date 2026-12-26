@@ -11,6 +11,8 @@ import { post, type RequestError } from '@/lib/request';
 import { TEXT } from '@/lib/text';
 import { appendSpeech } from '@/lib/transcript';
 
+const BOX_ID = 'conversation-text';
+
 export default function ConversationReview({ lang }: { lang: Lang }) {
   const text = TEXT[lang];
   const [value, setValue] = useState('');
@@ -22,6 +24,14 @@ export default function ConversationReview({ lang }: { lang: Lang }) {
     setValue(next);
     setResult(null);
     setError(null);
+  };
+
+  // Puts the guessed names in the text box, where they can be corrected
+  const showLabels = (labelled: string) => {
+    setValue(labelled);
+    const box = document.getElementById(BOX_ID);
+    box?.focus({ preventScroll: true });
+    box?.scrollIntoView({ block: 'center' });
   };
 
   const review = async () => {
@@ -39,6 +49,7 @@ export default function ConversationReview({ lang }: { lang: Lang }) {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-10">
       <Composer
+        id={BOX_ID}
         text={text}
         label={text.conversation.label}
         placeholder={text.conversation.placeholder}
@@ -73,7 +84,7 @@ export default function ConversationReview({ lang }: { lang: Lang }) {
           </div>
         }
       >
-        {result && <ConversationResults result={result} text={text} />}
+        {result && <ConversationResults result={result} text={text} onShowLabels={showLabels} />}
       </ResultArea>
     </div>
   );

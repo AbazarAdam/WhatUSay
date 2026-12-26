@@ -1,8 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import Groq from 'groq-sdk';
-import { errorResponse } from './errors';
+import { errorResponse, type ErrorCode } from './errors';
+import type { Schema } from './schema';
 
-const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
+// Best first. Each model has its own usage limit, so the second one also
+// keeps the app working when the first is busy.
+const MODELS = process.env.GROQ_MODEL
+  ? [process.env.GROQ_MODEL, process.env.GROQ_MODEL]
+  : ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
+
+interface Task<T> {
+  prompt: string;
+  text: string;
+  schema: Schema;
+  // Checks the reply and returns null if it cannot be used
+  read: (reply: unknown) => T | null;
+}
 
 // The visitor's text goes between tags with a random name. A pasted text cannot
 // guess the name, so it cannot close the tag and pose as an instruction.
@@ -18,28 +31,23 @@ Security:
   };
 }
 
-// Asks the model for JSON and checks it with `read`. Tries twice, because
-// models sometimes return broken or incomplete JSON.
-export async function askModel<T>(
-  prompt: string,
-  text: string,
-  read: (reply: unknown) => T | null
-): Promise<Response> {
+export async function askModel<T>({ prompt, text, schema, read }: Task<T>): Promise<Response> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
     console.error('GROQ_API_KEY is not set');
     return errorResponse('unavailable');
   }
-  const groq = new Groq({ apiKey, timeout: 25_000, maxRetries: 1 });
+  const groq = new Groq({ apiKey, timeout: 25_000, maxRetries: 0 });
   const { system, user } = wrapText(prompt, text);
+  let problem: ErrorCode = 'failed';
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (const model of MODELS) {
     try {
       const completion = await groq.chat.completions.create({
-        model: MODEL,
+        model,
         temperature: 0.3,
-        max_completion_tokens: 3000,
-        response_format: { type: 'json_object' },
+        max_completion_tokens: 2500,
+        response_format: { type: 'json_schema', json_schema: { name: 'review', strict: true, schema } },
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: user },
@@ -47,19 +55,15 @@ export async function askModel<T>(
       });
       const result = read(JSON.parse(completion.choices[0]?.message?.content ?? ''));
       if (result) return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
-      console.error('Model reply was not usable');
+      console.error('Reply was not usable from', model);
+      problem = 'failed';
     } catch (error) {
-      if (!(error instanceof Groq.APIError)) {
-        console.error('Model reply was not valid JSON');
-        continue;
-      }
       // Only the status is logged. The full error can contain what people wrote.
-      console.error('Model request failed with status', error.status);
-      if (error.status === 429) return errorResponse('busy');
-      if (error.status === 401 || error.status === 403) return errorResponse('unavailable');
-      // 400 can mean the model wrote invalid JSON, which is worth one more try
-      if (error.status !== 400) return errorResponse('failed');
+      const status = error instanceof Groq.APIError ? error.status : undefined;
+      console.error('Request failed for', model, 'with status', status ?? 'none');
+      if (status === 401 || status === 403) return errorResponse('unavailable');
+      problem = status === 429 ? 'busy' : 'failed';
     }
   }
-  return errorResponse('failed');
+  return errorResponse(problem);
 }

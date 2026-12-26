@@ -45,6 +45,7 @@ export default function MessageCheck({ lang }: { lang: Lang }) {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-10">
       <Composer
+        id="message-text"
         text={text}
         label={text.message.label}
         placeholder={text.message.placeholder}

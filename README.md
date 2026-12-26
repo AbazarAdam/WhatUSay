@@ -22,6 +22,7 @@
 
 **Made for real chats:**
 - Reads plain `Name: text` lines and chats copied from WhatsApp, Telegram, Discord and Slack
+- Works without names too: it guesses who said what, and you can correct it
 - Handles formal writing, slang, Arabic dialects and Arabic in Latin letters ("7abibi")
 - Records in English or Arabic, with a button to switch between two speakers
 - Full right-to-left layout, light and dark themes, and phone, tablet and laptop sizes
@@ -65,8 +66,9 @@ Two rules shape the code:
 
 ## Security
 
-- **Prompt injection:** pasted text sits between tags with a random name for each request and is treated as untrusted. The model has no tools and no access to data, and its reply must match a strict format. Replies with new links are rejected.
+- **Prompt injection:** pasted text sits between tags with a random name for each request and is treated as untrusted. The model has no tools and no access to data, and its reply must match a strict schema. Replies with new links are rejected.
 - **Cross-site scripting:** all output is escaped, and a strict content security policy allows only this app's own scripts.
+- **Reliability:** if the main model is busy or its reply fails the checks, a second model answers.
 - **Abuse:** requests from other websites are refused, input size is limited, and each visitor gets 15 checks a minute.
 - **Secrets and logs:** the API key stays on the server. Logs contain status codes, never what people wrote.
 
@@ -89,6 +91,8 @@ They cover chat formats, counting in both languages, broken model replies, hosti
 - Tone is a judgement, so results can be wrong, especially with sarcasm or inside jokes.
 - Arabic often hides "I" and "you" inside other words, so self-focus is approximate in Arabic.
 - Recording does not recognise voices. You switch the speaker yourself.
+- In a chat without names, the model guesses who said what. You can correct the guess.
+- On Groq's free plan the whole app shares a small daily number of checks.
 - Only the first 3,000 characters of a message and 4,000 of a chat are checked.
 
 ## Built with

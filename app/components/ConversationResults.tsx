@@ -50,7 +50,7 @@ function PersonResult({ person, color, text }: { person: Person; color: string; 
   return (
     <li className="rounded-3xl border border-line bg-surface p-5">
       <h3 className="text-lg font-semibold" style={{ color }}>
-        <bdi>{person.name || labels.everyone}</bdi>
+        <bdi>{person.name || labels.writer}</bdi>
       </h3>
       {person.mood && <p dir="auto">{person.mood}</p>}
 
@@ -88,9 +88,15 @@ function PersonResult({ person, color, text }: { person: Person; color: string; 
   );
 }
 
-export default function ConversationResults({ result, text }: { result: ConversationResult; text: Text }) {
+interface ConversationResultsProps {
+  result: ConversationResult;
+  text: Text;
+  onShowLabels: (labelled: string) => void;
+}
+
+export default function ConversationResults({ result, text, onShowLabels }: ConversationResultsProps) {
   const labels = text.conversation;
-  const { people, moment } = result;
+  const { people, moment, guessed } = result;
   const hasNames = people[0].name !== '';
   const momentColor = personColor(Math.max(0, people.findIndex((person) => person.name === moment?.name)));
 
@@ -102,6 +108,15 @@ export default function ConversationResults({ result, text }: { result: Conversa
           {result.summary}
         </p>
       </div>
+
+      {guessed && (
+        <div className="rounded-2xl bg-sunken px-5 py-4">
+          <p>{labels.guessed}</p>
+          <button type="button" onClick={() => onShowLabels(guessed)} className="button-text -ms-3 mt-1">
+            {labels.showLabels}
+          </button>
+        </div>
+      )}
 
       {people.length > 1 && (
         <section>

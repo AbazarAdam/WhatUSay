@@ -1,9 +1,9 @@
 'use client';
 
-import { useId } from 'react';
 import type { Text } from '@/lib/text';
 
 interface ComposerProps {
+  id: string;
   text: Text;
   label: string;
   placeholder: string;
@@ -18,8 +18,7 @@ interface ComposerProps {
 }
 
 export default function Composer(props: ComposerProps) {
-  const { text, label, placeholder, value, limit, busy, onChange, onExample, onClear, onSubmit, children } = props;
-  const id = useId();
+  const { id, text, label, placeholder, value, limit, busy, onChange, onExample, onClear, onSubmit, children } = props;
   const tooLong = value.length > limit;
 
   return (

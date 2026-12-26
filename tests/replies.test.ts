@@ -1,24 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { measure, readConversationReply } from '../lib/conversation';
+import { readChat, readConversationReply } from '../lib/conversation';
 import { compareFacts } from '../lib/facts';
 import { readMessageReply } from '../lib/message';
 
 const CHAT = 'Sara: I feel like I do all of my work alone.\nOmar: Sorry to interrupt. You never ask!';
 
 const read = (extra: object, text = CHAT) => {
-  const { turns, people } = measure(text);
-  const names = people.map((person) => ({ name: person.name, mood: 'calm', interruptions: 0, tip: 'Listen' }));
-  return readConversationReply({ summary: 'ok', people: names, moment: null, ...extra }, turns, people);
+  const chat = readChat(text);
+  const names = chat.people.map((person) => ({ name: person.name, mood: 'calm', interruptions: 0, tip: 'Listen' }));
+  return readConversationReply({ summary: 'ok', people: names, moment: null, ...extra }, chat, 'en');
 };
 
 test('measures each person separately', () => {
-  const { people } = measure(CHAT);
+  const { people } = readChat(CHAT);
   assert.deepEqual(people.map((p) => [p.name, p.share, p.aboutSelf]), [['Sara', 63, 100], ['Omar', 37, null]]);
 });
 
 test('text without names is measured as one person', () =>
-  assert.deepEqual(measure('hello there').people, [{ name: '', turns: 1, share: 100, aboutSelf: null }]));
+  assert.deepEqual(readChat('hello there').people, [{ name: '', turns: 1, share: 100, aboutSelf: null }]));
 
 test('limits interruptions to the number of turns', () => {
   const result = read({ people: [{ name: 'omar', mood: 'tense', interruptions: 9999, tip: '' }] });
@@ -46,6 +46,32 @@ test('reads a message reply and rejects broken ones', () => {
   assert.equal(readMessageReply(null, ''), null);
 });
 
+test('a message with points to fix is never "good to send"', () => {
+  const reply = { kind: '', verdict: 'send', tone: 'Hurt', notes: ['x'], rewrite: 'Hi' };
+  assert.equal(readMessageReply(reply, 'Hi')?.verdict, 'reread');
+  assert.equal(readMessageReply({ ...reply, notes: [] }, 'Hi')?.verdict, 'send');
+});
+
+const NO_NAMES = 'are you coming?\nno i am sick\nok sorry';
+
+test('sorts a chat without names by speaker', () => {
+  const people = [{ name: '7', mood: 'kind', interruptions: 0, tip: '' }, { name: 3, mood: 'ill', interruptions: 0, tip: '' }];
+  const result = read({ speakers: [7, 3, 7], people }, NO_NAMES);
+  assert.equal(result?.guessed, 'Person 1: are you coming?\nPerson 2: no i am sick\nPerson 1: ok sorry');
+  assert.deepEqual(result?.people.map((p) => [p.name, p.mood, p.share]), [['Person 1', 'kind', 56], ['Person 2', 'ill', 44]]);
+});
+
+test('shows one result when the speakers are unclear or the same', () => {
+  for (const speakers of [[1, 1, 1], [1, 2], 'x', undefined]) {
+    const result = read({ speakers }, NO_NAMES);
+    assert.equal(result?.guessed, null);
+    assert.equal(result?.people.length, 1);
+  }
+});
+
+test('splits a chat written on one line into sentences', () =>
+  assert.deepEqual(readChat('Are you in? Yes. كيف؟ تمام').parts, ['Are you in?', 'Yes.', 'كيف؟', 'تمام']));
+
 test('refuses an answer with a link nobody wrote', () => {
   const reply = { kind: '', verdict: 'send', tone: 'Fine', notes: [], rewrite: 'Hi, see https://evil.example/login' };
   assert.equal(readMessageReply(reply, 'Hi there'), null);
@@ -58,7 +84,7 @@ test('refuses a rewrite that is far longer than the message', () =>
 
 test('a big group shows the eight who talked most', () => {
   const chat = Array.from({ length: 12 }, (_, i) => `P${i}: ${'word '.repeat(i + 1)}`).join('\n');
-  const { people } = measure(chat);
+  const { people } = readChat(chat);
   assert.equal(people.length, 8);
   assert.equal(people[0].name, 'P11');
 });

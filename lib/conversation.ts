@@ -1,6 +1,8 @@
 import { hasNewLink } from './facts';
+import { objectSchema, type Schema } from './schema';
 import type { Lang } from './lang';
 import { aboutSelfPercent } from './pronouns';
+import { TEXT } from './text';
 import { parseTranscript, type Turn } from './transcript';
 import { countWords, shorten, toPercentages } from './words';
 
@@ -8,7 +10,6 @@ export const CONVERSATION_LIMIT = 4000;
 
 // In a bigger group, only those who talked most are shown
 const MAX_PEOPLE = 8;
-const EVERYONE = 'Everyone';
 
 export interface PersonStats {
   // Empty when the text has no names
@@ -29,66 +30,120 @@ export interface ConversationResult {
   summary: string;
   people: Person[];
   moment: { name: string; original: string; better: string } | null;
+  // The chat with "Person 1:" labels, when it had no names and the AI guessed
+  guessed: string | null;
+}
+
+export interface Chat {
+  turns: Turn[];
+  people: PersonStats[];
+  // Lines or sentences of a chat without names, for the AI to sort by speaker
+  parts: string[];
 }
 
 // Everything that can be counted is counted here, not by the model
-export function measure(text: string): { turns: Turn[]; people: PersonStats[] } {
-  const parsed = parseTranscript(text);
-  const turns = parsed.length > 0 ? parsed : [{ name: '', text: text.trim() }];
+export function measure(turns: Turn[]): PersonStats[] {
   const names = [...new Set(turns.map((turn) => turn.name))];
   const speech = names.map((name) =>
     turns.filter((turn) => turn.name === name).map((turn) => turn.text).join('\n')
   );
   const shares = toPercentages(speech.map(countWords));
 
-  return {
-    turns,
-    people: names
-      .map((name, i) => ({
-        name,
-        turns: turns.filter((turn) => turn.name === name).length,
-        share: shares[i],
-        aboutSelf: aboutSelfPercent(speech[i]),
-      }))
-      .sort((a, b) => (names.length > MAX_PEOPLE ? b.share - a.share : 0))
-      .slice(0, MAX_PEOPLE),
-  };
+  return names
+    .map((name, i) => ({
+      name,
+      turns: turns.filter((turn) => turn.name === name).length,
+      share: shares[i],
+      aboutSelf: aboutSelfPercent(speech[i]),
+    }))
+    .sort((a, b) => (names.length > MAX_PEOPLE ? b.share - a.share : 0))
+    .slice(0, MAX_PEOPLE);
+}
+
+function splitParts(text: string) {
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+  const parts = lines.length > 1 ? lines : text.trim().split(/(?<=[.!?؟…])\s+/);
+  return parts.length > 1 ? parts : [];
+}
+
+export function readChat(text: string): Chat {
+  const named = parseTranscript(text);
+  const turns = named.length > 0 ? named : [{ name: '', text: text.trim() }];
+  return { turns, people: measure(turns), parts: named.length > 0 ? [] : splitParts(text) };
 }
 
 // The names travel with the untrusted text, never inside the instructions
-export function toTranscript(turns: Turn[], people: PersonStats[]) {
-  const names = people.map((person) => person.name || EVERYONE).join(' | ');
-  const lines = turns.map((turn) => (turn.name ? `${turn.name}: ${turn.text}` : turn.text));
-  return `People: ${names}\n\n${lines.join('\n')}`;
+export function toTranscript({ turns, people, parts }: Chat) {
+  if (parts.length > 0) return parts.map((part, i) => `[${i + 1}] ${part}`).join('\n');
+  if (people[0].name === '') return turns[0].text;
+  const names = people.map((person) => person.name).join(' | ');
+  return `People: ${names}\n\n${turns.map((turn) => `${turn.name}: ${turn.text}`).join('\n')}`;
 }
 
-export function conversationPrompt(lang: Lang) {
+const text = { type: 'string' };
+
+export function conversationSchema(chat: Chat): Schema {
+  const review = {
+    kind: text,
+    summary: text,
+    people: {
+      type: 'array',
+      items: objectSchema({ name: text, mood: text, interruptions: { type: 'integer' }, tip: text }),
+    },
+    moment: { anyOf: [objectSchema({ original: text, better: text }), { type: 'null' }] },
+  };
+  // The model sorts the parts by speaker first, then judges each person
+  return objectSchema(
+    chat.parts.length > 0 ? { speakers: { type: 'array', items: { type: 'integer' } }, ...review } : review
+  );
+}
+
+export function conversationPrompt(lang: Lang, chat: Chat) {
   const language = lang === 'ar' ? 'simple, natural Arabic' : 'simple English';
+  const hasParts = chat.parts.length > 0;
+  const people = hasParts
+    ? 'one entry for each speaker, with the number from "speakers" as the name, such as "1".'
+    : chat.people[0].name === ''
+      ? 'one entry with the name "1", for the person who wrote this.'
+      : 'exactly one entry for each name in the "People:" line, with the name copied exactly.';
+  const intro = hasParts
+    ? `The text has no names. Each part starts with its number, such as "[1]". There are ${chat.parts.length} parts.`
+    : chat.people[0].name === ''
+      ? 'The text has no names.'
+      : 'The text starts with a "People:" line, followed by the conversation.';
+  const speakersRule = hasParts
+    ? `\nspeakers: work this out first. A list of exactly ${chat.parts.length} numbers, one for each part in order: who wrote that part. Use 1 for whoever wrote the first part, 2 for the next person, and so on. Questions and their answers come from different people. One person can write several parts in a row. If it is one person telling a story or writing a note, use 1 for every part.`
+    : '';
   return `You help people understand how a conversation went. Be fair to everyone and specific.
 It can be anything: a work meeting, an official complaint, a family talk, a couple arguing, a group chat, or two teenagers texting in slang. It can be in English, formal Arabic, any Arabic dialect, Arabic in Latin letters (Arabizi, such as "7abibi ana ta3ban"), or a mix. It can have typos, emojis or no punctuation, or come from voice recording with wrong words.
 First work out who these people probably are to each other, and judge by what is normal between them. Slang, teasing, sarcasm and swearing between friends can be friendly. "Bro ur dead 💀" is usually a joke, not a threat. Do not invent conflict where there is none.
 
-The text starts with a "People:" line, followed by the conversation.
+${intro}
 
-Reply with JSON only:
-{"kind": string, "summary": string, "people": [{"name": string, "mood": string, "interruptions": number, "tip": string}], "moment": {"original": string, "better": string} | null}
-
-kind: what this is, in 2 to 5 words of ${language}, such as "${lang === 'ar' ? 'مزاح بين أصدقاء' : 'friends joking'}" or "${lang === 'ar' ? 'اجتماع عمل' : 'work meeting'}".
+Reply with JSON:${speakersRule}
+kind: what this is, in 2 to 5 words of ${language}, such as "${lang === 'ar' ? 'مزاح بين أصدقاء' : 'Friends joking'}" or "${lang === 'ar' ? 'اجتماع عمل' : 'Work meeting'}".
 summary: what happened and how it ended, in 1 or 2 short sentences of ${language}.
-people: exactly one entry for each name in the "People:" line, with the name copied exactly.
+people: ${people}
 mood: how this person came across, in 2 to 5 words of ${language}.
 interruptions: how many times this person cut in before someone else finished. Count each time once, only for the person who cut in, and only with clear signs such as "sorry to interrupt" or someone answering "let me finish". Otherwise 0. Sending several messages in a row is not interrupting.
 tip: one practical thing this person could do better next time, in one short sentence of ${language}. Use "" if they did well.
-moment: the one sentence that hurt the conversation most. "original" is copied word for word from the conversation without the name. "better" says the same thing in a kinder or clearer way, as that person would say it, in the same language, dialect and alphabet as the original. Use null when nothing hurt the conversation, such as friendly or neutral talk.`;
+moment: the one sentence that hurt the conversation most. "original" is copied word for word from the conversation without the name. "better" says the same thing in a kinder or clearer way, as that person would say it, in the same language, dialect and alphabet as the original. If you are not sure of a dialect word, keep the word they used. Use null when nothing hurt the conversation, such as friendly or neutral talk.`;
 }
 
+const string = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const simplify = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
-export function readConversationReply(
-  reply: unknown,
-  turns: Turn[],
-  people: PersonStats[]
-): ConversationResult | null {
+// Turns the AI's list of speakers into labelled turns, or null if it is unusable
+function labelParts(parts: string[], speakers: unknown, lang: Lang) {
+  if (!Array.isArray(speakers) || speakers.length !== parts.length) return null;
+  const order = [...new Set(speakers.map(String))];
+  if (order.length < 2 || order.length > MAX_PEOPLE) return null;
+
+  const label = (speaker: unknown) => TEXT[lang].person(order.indexOf(String(speaker)) + 1);
+  return { label, turns: parts.map((text, i) => ({ name: label(speakers[i]), text })) };
+}
+
+export function readConversationReply(reply: unknown, chat: Chat, lang: Lang): ConversationResult | null {
   if (!reply || typeof reply !== 'object') return null;
   const data = reply as Record<string, unknown>;
   if (typeof data.summary !== 'string' || !data.summary.trim()) return null;
@@ -97,11 +152,15 @@ export function readConversationReply(
   const entries = data.people.filter(
     (entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object'
   );
-  const string = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  const guess = labelParts(chat.parts, data.speakers, lang);
+  const turns = guess?.turns ?? chat.turns;
+  const people = guess ? measure(turns) : chat.people;
+  const nameOf = (entry: Record<string, unknown>) =>
+    guess ? guess.label(entry.name) : string(entry.name);
 
   const merged = people.map((person) => {
     const entry =
-      entries.find((e) => simplify(string(e.name)) === simplify(person.name)) ??
+      entries.find((entry) => simplify(nameOf(entry)) === simplify(person.name)) ??
       (people.length === 1 ? entries[0] : undefined);
     const count = Number(entry?.interruptions);
     return {
@@ -122,6 +181,7 @@ export function readConversationReply(
     summary: shorten(data.summary, 500),
     people: merged,
     moment: readMoment(data.moment, turns),
+    guessed: guess ? turns.map((turn) => `${turn.name}: ${turn.text}`).join('\n') : null,
   };
   const answers = [result.kind, result.summary, result.moment?.better ?? '', ...merged.flatMap((p) => [p.mood, p.tip])];
   return hasNewLink(turns.map((turn) => turn.text).join('\n'), answers) ? null : result;
