@@ -8,7 +8,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "WhatUSay - Conversation Health Analyzer",
-  description: "Privacy-first, on-device conversation analysis",
+  description: "Paste or record a conversation and get feedback on how it went",
 };
 
 export default function RootLayout({

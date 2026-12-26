@@ -1,25 +1,28 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { Button } from '@/components/ui/button';
+import { useIsClient } from '@/lib/use-is-client';
 import { Moon, Sun } from 'lucide-react';
 
 export default function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  // resolvedTheme is the theme on screen, even when the setting is "system"
+  const { resolvedTheme, setTheme } = useTheme();
+  const isClient = useIsClient();
 
-  useEffect(() => setMounted(true), []);
-  if (!mounted) return null;
+  if (!isClient) return <div className="size-11 shrink-0" />;
+
+  const isDark = resolvedTheme === 'dark';
 
   return (
     <Button
       variant="ghost"
       size="icon"
-      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-      className="rounded-full backdrop-blur-sm bg-white/20 dark:bg-black/20"
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      className="size-11 rounded-full backdrop-blur-sm bg-white/20 dark:bg-black/20"
     >
-      {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+      {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
     </Button>
   );
 }

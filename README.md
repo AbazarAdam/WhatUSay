@@ -1,36 +1,113 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# WhatUSay
 
-## Getting Started
+**Paste or record a conversation and get quick feedback on how it went.**
 
-First, run the development server:
+WhatUSay is a small web app that sends a conversation to a large language model and shows four things: how often people interrupted, how self-focused the talk was, the overall mood, and one better way to phrase a key moment.
+
+**Live app:** https://whatusay.vercel.app
+
+![WhatUSay start screen](docs/screenshot.png)
+
+## What you get
+
+| Result | Meaning |
+|---|---|
+| **Interruptions** | How many times someone cut in |
+| **I / You ratio** | "I, me, my" compared with "you, your". Higher means more self-focused |
+| **Sentiment** | The overall mood in one sentence |
+| **Reframe suggestion** | A better way to say one key moment |
+
+You can also record with your microphone in browsers that support speech recognition, and switch between light and dark themes. The layout adapts to phones, tablets and laptops.
+
+## Run it
+
+You need [Node.js 20.9 or newer](https://nodejs.org) and a [Groq API key](https://console.groq.com/keys).
+
+```bash
+git clone https://github.com/AbazarAdam/WhatUSay.git
+cd WhatUSay
+npm install
+```
+
+Copy `.env.example` to a new file named `.env.local`, then add your key:
+
+```bash
+GROQ_API_KEY=your_key_here
+```
+
+`.env.local` is ignored by Git, so your key stays off GitHub.
+
+Start the app and open http://localhost:3000:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+To use a different Groq model, add `GROQ_MODEL=model_name` to the same file. The default is `openai/gpt-oss-20b`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy to Vercel
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Import the repository in Vercel.
+2. In the project's environment variables, add `GROQ_API_KEY` for Production and Preview.
+3. Deploy. If you change the key later, redeploy so the app picks it up.
 
-## Learn More
+## How it works
 
-To learn more about Next.js, take a look at the following resources:
+```mermaid
+graph LR
+    A[Paste or record] --> B[Next.js page]
+    B -->|POST /api/analyze| C[API route]
+    C -->|Prompt, JSON mode| D[Groq LLM]
+    D --> E[Check the reply]
+    E --> B
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **The API key stays on the server.** The browser only talks to the app's own API route.
+- **The model's reply is checked before it is shown.** If a number or sentence is missing or invalid, the API returns a clear error and the page keeps working.
+- **Recording uses the browser's Web Speech API**, so there is no audio upload code in this app.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### API
 
-## Deploy on Vercel
+`POST /api/analyze` with `{ "text": "..." }` returns:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```json
+{
+  "interruptions": 2,
+  "iYouRatio": 1.5,
+  "sentimentSummary": "Tense but polite",
+  "reframeSuggestion": "Ask what they need before offering a solution."
+}
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Status | When |
+|---|---|
+| `400` | The text is empty |
+| `429` | Groq's rate limit was reached |
+| `500` | The API key is missing or rejected, or the request to Groq failed |
+| `502` | The model's reply was not usable |
+
+## Privacy
+
+This app has no database and does not save conversations. The text you analyse **is sent to Groq**, and some browsers send recorded audio to their own speech service. Don't use it for conversations you aren't allowed to share.
+
+## Known limits
+
+- Only the first 4,000 characters are analysed.
+- The API route has no rate limit of its own, only Groq's.
+- Recording is set to English and doesn't identify who is speaking.
+- All four results come from the model, so treat them as feedback, not exact measurements.
+
+## Next steps
+
+- Calculate the I / You ratio in code, so it is exact
+- Build a small set of labelled conversations to measure how accurate the results are
+- Add automated tests for the API route
+- Support Arabic
+
+## Built with
+
+TypeScript, Next.js 16, React 19, Tailwind CSS, shadcn/ui, Groq API
+
+---
+
+Built by [Abazar Adam](https://www.abazaradam.me)
