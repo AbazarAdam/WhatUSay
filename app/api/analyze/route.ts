@@ -21,10 +21,10 @@ function parseAnalysis(content: string): Analysis | null {
   }
   if (!data || typeof data !== 'object') return null;
 
-  const interruptions = parseFloat(String(data.interruptions));
+  const interruptions = Math.round(parseFloat(String(data.interruptions)));
   const { sentimentSummary, reframeSuggestion } = data;
 
-  if (!Number.isFinite(interruptions)) return null;
+  if (!Number.isFinite(interruptions) || interruptions < 0) return null;
   if (typeof sentimentSummary !== 'string' || typeof reframeSuggestion !== 'string') return null;
 
   return { interruptions, sentimentSummary, reframeSuggestion };

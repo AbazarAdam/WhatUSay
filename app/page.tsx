@@ -10,19 +10,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Toaster } from "@/components/ui/sonner";
 import RecordButton from "@/app/components/RecordButton";
+import Results, { type AnalysisResult } from "@/app/components/Results";
 import ThemeToggle from "@/app/components/ThemeToggle";
 import { MAX_CHARS } from "@/lib/limits";
 import { getSpeechRecognition } from "@/lib/speech";
 import { useIsClient } from "@/lib/use-is-client";
 
-interface AnalysisResult {
-  interruptions: number;
-  iCount: number;
-  youCount: number;
-  iYouRatio: number | null;
-  sentimentSummary: string;
-  reframeSuggestion: string;
-}
+const EXAMPLE = `Sara: I feel like I do all the planning for our trips.
+Omar: Sorry to interrupt, but I planned the last one.
+Sara: Let me finish. You never ask me what I want.
+Omar: You are right. I should have asked you first.`;
 
 export default function Home() {
   const [text, setText] = useState("");
@@ -35,6 +32,12 @@ export default function Home() {
 
   const handleTranscript = (newText: string) => {
     setText((prev) => prev + (prev ? " " : "") + newText);
+  };
+
+  const handleClear = () => {
+    setText("");
+    setResult(null);
+    setError("");
   };
 
   const handleAnalyze = async () => {
@@ -58,9 +61,6 @@ export default function Home() {
         throw new Error(data?.error || "The server did not respond properly. Please try again.");
       }
       setResult(data);
-      toast.success("Analysis complete", {
-        description: "Your conversation health metrics are ready.",
-      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Something went wrong";
       setError(msg);
@@ -79,7 +79,7 @@ export default function Home() {
               WhatUSay
             </h1>
             <p className="text-muted-foreground mt-2">
-              See how a conversation really went
+              See how a conversation went, and how to say it better
             </p>
           </div>
           <ThemeToggle />
@@ -89,23 +89,33 @@ export default function Home() {
           <CardHeader>
             <CardTitle className="text-xl sm:text-2xl flex items-center gap-2">
               <Mic className="h-6 w-6 text-primary" />
-              Conversation input
+              Your conversation
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
             <Textarea
               aria-label="Conversation text"
-              placeholder="Paste conversation text or click 'Record' and speak naturally..."
+              placeholder="Paste a chat here, or press Record and start talking."
               value={text}
               onChange={(e) => setText(e.target.value)}
               rows={8}
               className="min-h-48 max-h-[50dvh] resize-none overflow-y-auto bg-white/50 dark:bg-gray-800/50 border-0 focus-visible:ring-2 focus-visible:ring-primary text-base md:text-base"
             />
 
-            <p className={`text-sm ${tooLong ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>
-              {text.length.toLocaleString("en")} / {MAX_CHARS.toLocaleString("en")} characters
-              {tooLong && ". Only the first part will be analyzed."}
-            </p>
+            <div className="flex items-center justify-between gap-3">
+              <p className={`text-sm ${tooLong ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>
+                {text.length.toLocaleString("en")} / {MAX_CHARS.toLocaleString("en")} characters
+                {tooLong && ". Only the first part will be analyzed."}
+              </p>
+              <Button
+                variant="ghost"
+                onClick={text ? handleClear : () => setText(EXAMPLE)}
+                disabled={loading}
+                className="h-11 px-3 text-primary"
+              >
+                {text ? "Clear" : "Try an example"}
+              </Button>
+            </div>
 
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button onClick={handleAnalyze} disabled={loading} size="lg" className="h-11 w-full gap-2 px-5 sm:w-auto">
@@ -145,44 +155,7 @@ export default function Home() {
               </div>
             )}
 
-            {result && !loading && (
-              <div className="mt-6 p-4 sm:p-5 rounded-2xl break-words bg-gradient-to-r from-primary/5 to-transparent border border-primary/20 backdrop-blur-sm">
-                <h3 className="text-xl font-semibold mb-4">Analysis results</h3>
-                <div className="grid gap-6 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <div className="flex justify-between border-b pb-1">
-                      <span className="font-medium">Interruptions</span>
-                      <span className="text-2xl font-bold text-primary">
-                        {result.interruptions}
-                      </span>
-                    </div>
-                    <div className="flex justify-between border-b pb-1">
-                      <span className="font-medium">I / You ratio</span>
-                      <span className="text-2xl font-bold text-primary">
-                        {result.iYouRatio === null ? "n/a" : result.iYouRatio.toFixed(2)}
-                      </span>
-                    </div>
-                    <p className="text-muted-foreground">
-                      &ldquo;I, me, my&rdquo;: {result.iCount} &middot; &ldquo;you, your&rdquo;: {result.youCount}
-                    </p>
-                  </div>
-                  <div className="space-y-3">
-                    <div>
-                      <div className="font-medium">Sentiment</div>
-                      <div className="text-muted-foreground">
-                        {result.sentimentSummary}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="font-medium">Reframe suggestion</div>
-                      <div className="italic text-primary/80">
-                        {result.reframeSuggestion}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+            {result && !loading && <Results result={result} />}
           </CardContent>
         </Card>
 

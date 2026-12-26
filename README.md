@@ -14,8 +14,10 @@ WhatUSay is a small web app that sends a conversation to a large language model 
 |---|---|
 | **Interruptions** | How many times someone cut in |
 | **I / You ratio** | "I, me, my" compared with "you, your". Higher means more self-focused. Counted in code, not by the model |
-| **Sentiment** | The overall mood in one sentence |
-| **Reframe suggestion** | A better way to say one key moment |
+| **Overall mood** | How the conversation felt, in one sentence |
+| **A better way to say it** | A kinder or clearer version of one key moment |
+
+Each result has an info icon that explains it: hover with a mouse or tap on a phone. New here? Press **Try an example**.
 
 You can also record with your microphone in browsers that support speech recognition, and switch between light and dark themes. The layout adapts to phones, tablets and laptops.
 
@@ -110,7 +112,7 @@ This app has no database and does not save conversations. The text you analyse *
 - Only the first 4,000 characters are analysed.
 - The API route has no rate limit of its own, only Groq's.
 - Recording is set to English and doesn't identify who is speaking.
-- Interruptions, sentiment and the suggestion come from the model, so treat them as feedback, not exact measurements.
+- Interruptions, the mood and the suggestion come from the model, so treat them as feedback, not exact measurements.
 - The I / You count only knows English words.
 
 ## Next steps
