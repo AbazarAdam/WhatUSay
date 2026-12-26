@@ -13,7 +13,7 @@ WhatUSay is a small web app that sends a conversation to a large language model 
 | Result | Meaning |
 |---|---|
 | **Interruptions** | How many times someone cut in |
-| **I / You ratio** | "I, me, my" compared with "you, your". Higher means more self-focused |
+| **I / You ratio** | "I, me, my" compared with "you, your". Higher means more self-focused. Counted in code, not by the model |
 | **Sentiment** | The overall mood in one sentence |
 | **Reframe suggestion** | A better way to say one key moment |
 
@@ -59,11 +59,14 @@ graph LR
     B -->|POST /api/analyze| C[API route]
     C -->|Prompt, JSON mode| D[Groq LLM]
     D --> E[Check the reply]
+    C --> F[Count I / You words]
     E --> B
+    F --> B
 ```
 
 - **The API key stays on the server.** The browser only talks to the app's own API route.
 - **The model's reply is checked before it is shown.** If a number or sentence is missing or invalid, the API returns a clear error and the page keeps working.
+- **The I / You ratio is counted in code.** In testing, the model got the count wrong, so [`lib/pronouns.ts`](lib/pronouns.ts) does it instead.
 - **Recording uses the browser's Web Speech API**, so there is no audio upload code in this app.
 
 ### API
@@ -73,11 +76,15 @@ graph LR
 ```json
 {
   "interruptions": 2,
+  "iCount": 6,
+  "youCount": 4,
   "iYouRatio": 1.5,
   "sentimentSummary": "Tense but polite",
   "reframeSuggestion": "Ask what they need before offering a solution."
 }
 ```
+
+`iYouRatio` is `null` when nobody says "you".
 
 | Status | When |
 |---|---|
@@ -85,6 +92,14 @@ graph LR
 | `429` | Groq's rate limit was reached |
 | `500` | The API key is missing or rejected, or the request to Groq failed |
 | `502` | The model's reply was not usable |
+
+## Tests
+
+```bash
+npm test
+```
+
+The tests cover the I / You count, including contractions, speaker names and conversations without "you".
 
 ## Privacy
 
@@ -95,11 +110,11 @@ This app has no database and does not save conversations. The text you analyse *
 - Only the first 4,000 characters are analysed.
 - The API route has no rate limit of its own, only Groq's.
 - Recording is set to English and doesn't identify who is speaking.
-- All four results come from the model, so treat them as feedback, not exact measurements.
+- Interruptions, sentiment and the suggestion come from the model, so treat them as feedback, not exact measurements.
+- The I / You count only knows English words.
 
 ## Next steps
 
-- Calculate the I / You ratio in code, so it is exact
 - Build a small set of labelled conversations to measure how accurate the results are
 - Add automated tests for the API route
 - Support Arabic

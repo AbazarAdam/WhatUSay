@@ -17,7 +17,9 @@ import { useIsClient } from "@/lib/use-is-client";
 
 interface AnalysisResult {
   interruptions: number;
-  iYouRatio: number;
+  iCount: number;
+  youCount: number;
+  iYouRatio: number | null;
   sentimentSummary: string;
   reframeSuggestion: string;
 }
@@ -157,9 +159,12 @@ export default function Home() {
                     <div className="flex justify-between border-b pb-1">
                       <span className="font-medium">I / You ratio</span>
                       <span className="text-2xl font-bold text-primary">
-                        {result.iYouRatio.toFixed(2)}
+                        {result.iYouRatio === null ? "n/a" : result.iYouRatio.toFixed(2)}
                       </span>
                     </div>
+                    <p className="text-muted-foreground">
+                      &ldquo;I, me, my&rdquo;: {result.iCount} &middot; &ldquo;you, your&rdquo;: {result.youCount}
+                    </p>
                   </div>
                   <div className="space-y-3">
                     <div>

@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Groq from 'groq-sdk';
 import { MAX_CHARS } from '@/lib/limits';
+import { countPronouns } from '@/lib/pronouns';
 
 const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
 
 interface Analysis {
   interruptions: number;
-  iYouRatio: number;
   sentimentSummary: string;
   reframeSuggestion: string;
 }
@@ -22,13 +22,12 @@ function parseAnalysis(content: string): Analysis | null {
   if (!data || typeof data !== 'object') return null;
 
   const interruptions = parseFloat(String(data.interruptions));
-  const iYouRatio = parseFloat(String(data.iYouRatio));
   const { sentimentSummary, reframeSuggestion } = data;
 
-  if (!Number.isFinite(interruptions) || !Number.isFinite(iYouRatio)) return null;
+  if (!Number.isFinite(interruptions)) return null;
   if (typeof sentimentSummary !== 'string' || typeof reframeSuggestion !== 'string') return null;
 
-  return { interruptions, iYouRatio, sentimentSummary, reframeSuggestion };
+  return { interruptions, sentimentSummary, reframeSuggestion };
 }
 
 export async function POST(request: NextRequest) {
@@ -54,7 +53,6 @@ export async function POST(request: NextRequest) {
     const prompt = `Analyze this conversation and return JSON only, no other text. Use this exact format:
 {
   "interruptions": number (count of overlaps or interruptions like "Sorry to interrupt", "Let me stop you there"),
-  "iYouRatio": number (ratio of "I" + "me" + "my" to "you" + "your" - higher means more self-focus),
   "sentimentSummary": string (one sentence summary of overall sentiment, e.g., "Mostly positive with slight tension"),
   "reframeSuggestion": string (one sentence suggesting a way to rephrase a key moment to improve communication)
 }
@@ -78,7 +76,8 @@ Conversation:
       );
     }
 
-    return NextResponse.json(analysis);
+    // Language models miscount words, so the ratio is calculated in code
+    return NextResponse.json({ ...analysis, ...countPronouns(trimmedText) });
   } catch (error) {
     console.error('Detailed error:', error);
     // Keep provider details in the server log, not in the visitor's browser
