@@ -84,6 +84,7 @@ const text = { type: 'string' };
 
 export function conversationSchema(chat: Chat): Schema {
   const review = {
+    mood: { type: 'string', enum: ['friendly', 'ordinary', 'tense', 'harmful'] },
     kind: text,
     summary: text,
     people: {
@@ -121,16 +122,17 @@ export function conversationPrompt(lang: Lang, chat: Chat) {
     : '';
   return `You help people understand how a conversation went. Be fair to everyone and specific.
 It can be anything: a work meeting, an official complaint, a family talk, a couple arguing, a group chat, or two teenagers texting in slang. It can be in English, formal Arabic, any Arabic dialect, Arabic in Latin letters (Arabizi, such as "7abibi ana ta3ban"), or a mix. It can have typos, emojis or no punctuation, or come from voice recording with wrong words.
-First work out who these people probably are to each other, and judge by what is normal between them. Slang, teasing, sarcasm and swearing between friends can be friendly. "Bro ur dead 💀" and "يا حمار 😂" are usually jokes, not threats or insults. Laughing (😂, 💀, lol, هههه), teasing back, or making plans together afterwards mean they are having fun: call it joking, with playful moods and no "moment". Do not invent conflict where there is none.
+First work out who these people probably are to each other, and judge by what is normal between them. Slang, teasing, sarcasm and swearing between friends can be friendly. "Bro ur dead 💀" and "يا حمار 😂" are usually jokes, not threats or insults. Laughing (😂, 💀, lol, هههه), teasing back, or making plans together afterwards mean they are having fun: call it joking, with playful moods and no "moment". For example, "you play like a donkey 😂", "shut up, you lost it for us", "one more game, I will show you" is friendly from both sides. It is not friendly when only one person laughs and the other goes quiet, sounds hurt or asks them to stop. Do not invent conflict where there is none.
 Bullying, threats, blackmail and controlling behaviour are not "friends arguing", even if the words look casual. If one person is attacked and does not joke back, say so clearly in "kind" and "summary", and never blame the person being hurt.
 
 ${intro}
 
 Reply with JSON:${speakersRule}
+mood: "friendly" for joking, teasing or kind talk. "ordinary" for neutral talk. "tense" if someone was annoyed, hurt or arguing. "harmful" for bullying, threats, blackmail or controlling behaviour.
 kind: what this is, in 2 to 5 words of ${language}, such as "${lang === 'ar' ? 'مزاح بين أصدقاء' : 'Friends joking'}" or "${lang === 'ar' ? 'اجتماع عمل' : 'Work meeting'}".
 summary: what happened and how it ended, in 1 or 2 short sentences of ${language}.
 people: ${people}
-mood: how this person came across, in 2 to 5 words of ${language}.
+mood of each person: how this person came across, in 2 to 5 words of ${language}.
 interruptions: how many times this person cut in before someone else finished. Count each time once, only for the person who cut in, and only with clear signs such as "sorry to interrupt" or someone answering "let me finish". Otherwise 0. Sending several messages in a row is not interrupting.
 tip: one practical thing this person could do better next time, in one short sentence of ${language}. It must be about how they talked, based on something they really said. Use "" if they did well or the talk was friendly or ordinary, which is common. If this person is being bullied, threatened or controlled, the tip is that they do not deserve it and can save the messages and talk to someone they trust.
 moment: the one sentence that hurt the conversation most, said by a person in this conversation. Words someone only reports, such as "he said I am lazy", do not count. "original" is copied word for word from the conversation without the name. "better" says the same thing in a kinder or clearer way, as that person would say it, in the same language, dialect and alphabet as the original, so Arabizi stays Arabizi and is not translated. Never mix dialects, and reuse their own words as much as you can. Use null when nothing hurt the conversation, such as friendly or neutral talk. Also use null when the sentence is bullying or a threat, because there is no kind way to say it.${wording}`;
@@ -186,7 +188,8 @@ export function readConversationReply(reply: unknown, chat: Chat, lang: Lang): C
     kind: shorten(string(data.kind), 60),
     summary: shorten(data.summary, 500),
     people: merged,
-    moment: readMoment(data.moment, turns),
+    // Only an argument between people has a sentence worth saying another way
+    moment: data.mood === 'tense' && people[0].name !== '' ? readMoment(data.moment, turns) : null,
     guessed: guess ? turns.map((turn) => `${turn.name}: ${turn.text}`).join('\n') : null,
   };
   const answers = [result.kind, result.summary, result.moment?.better ?? '', ...merged.flatMap((p) => [p.mood, p.tip])];

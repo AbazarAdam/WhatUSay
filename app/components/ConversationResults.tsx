@@ -118,7 +118,8 @@ export default function ConversationResults({ result, text, onShowLabels }: Conv
         </div>
       )}
 
-      {people.length > 1 && (
+      {/* A chat of only emojis has no words to compare */}
+      {people.length > 1 && people.some((person) => person.share > 0) && (
         <section>
           <h2 className="mb-3 flex items-center font-semibold">
             {labels.talked}
